@@ -37,7 +37,31 @@ just piglet   # бот с короткой памятью
 
 Команды `/start`, `/help`; у Piglet ещё `/clear` — сброс истории для пользователя.
 
-Piglet запрашивает у модели JSON: `theses` (список тезисов диалога) и `message` (текст в чат). Тезисы пишутся в консоль (`INFO`), пользователь их не видит.
+Piglet запрашивает у модели JSON: `theses` (список тезисов диалога) и `message` (текст в чат). Тезисы пишутся в консоль (`INFO`), пользователь их не видит. После каждого ответа тезисы сохраняются в `db.sqlite3` (таблица `theses`: `user_id`, `thesis_id`, `thesis_text`); при следующем запросе все тезисы пользователя подставляются в системный промпт. `/clear` очищает и память, и тезисы в БД.
+
+## Скриншоты Piglet
+
+### Короткая память
+
+![Piglet: короткая память — чат](<screenshots/piglet с короткой памятью.png>)
+
+### Память и тезисы в логе
+
+![Piglet: память и тезисы — чат](<screenshots/piglet с памятью и тезисами - chat.png>)
+
+![Piglet: память и тезисы — лог](<screenshots/piglet с памятью и тезисами - log.png>)
+
+### Память, тезисы и SQLite
+
+![Piglet: тезисы в БД — чат](<screenshots/piglet с памятью и тезисами в бд - chat.png>)
+
+![Piglet: тезисы в БД — лог](<screenshots/piglet с памятью и тезисами в бд - log.png>)
+
+### Очистка `/clear`
+
+![Piglet: /clear — чат](<screenshots/piglet очистка памяти и тезисов в бд - chat.png>)
+
+![Piglet: /clear — лог](<screenshots/piglet очистка памяти и тезисов в бд - log.png>)
 
 ## Разработка
 
@@ -58,6 +82,7 @@ winnie/
 piglet/
   config.py
   memory.py   # контекст по user_id
+  db.py       # SQLite, таблица theses
   llm.py
   bot.py
   main.py

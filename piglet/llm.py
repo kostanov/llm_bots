@@ -37,12 +37,11 @@ class LlmClient:
         system_prompt: str,
         history: list[QAPair],
         user_text: str,
+        db_theses: list[str],
     ) -> StructuredReply:
+        system_content = _build_system_prompt(system_prompt, db_theses)
         messages: list[dict[str, str]] = [
-            {
-                "role": "system",
-                "content": f"{system_prompt}\n\n{JSON_REPLY_INSTRUCTION}",
-            },
+            {"role": "system", "content": system_content},
         ]
         for turn in history:
             messages.append({"role": "user", "content": turn["question"]})
@@ -56,6 +55,18 @@ class LlmClient:
         )
         raw = (response.choices[0].message.content or "").strip()
         return _parse_structured_reply(raw)
+
+
+def _build_system_prompt(system_prompt: str, db_theses: list[str]) -> str:
+    parts = [system_prompt]
+    if db_theses:
+        lines = "\n".join(f"- {thesis}" for thesis in db_theses)
+        parts.append(
+            "Тезисы из базы данных (накопленные темы диалога с пользователем):\n"
+            f"{lines}"
+        )
+    parts.append(JSON_REPLY_INSTRUCTION)
+    return "\n\n".join(parts)
 
 
 def _parse_structured_reply(raw: str) -> StructuredReply:
