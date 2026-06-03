@@ -1,7 +1,27 @@
+import json
+import logging
+from dataclasses import dataclass
+
 from openai import AsyncOpenAI
 
 from piglet.config import Settings
 from piglet.memory import QAPair
+
+logger = logging.getLogger(__name__)
+
+JSON_REPLY_INSTRUCTION = (
+    "Отвечай ТОЛЬКО валидным JSON-объектом с двумя ключами: "
+    '"theses" — массив строк, тезисы всего диалога '
+    "(каждая пара вопрос/ответ из истории и текущий обмен — кратко, по теме); "
+    '"message" — строка, ответ пользователю в чат. '
+    "Без markdown и текста вне JSON."
+)
+
+
+@dataclass(frozen=True)
+class StructuredReply:
+    theses: list[str]
+    message: str
 
 
 class LlmClient:
@@ -17,8 +37,13 @@ class LlmClient:
         system_prompt: str,
         history: list[QAPair],
         user_text: str,
-    ) -> str:
-        messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
+    ) -> StructuredReply:
+        messages: list[dict[str, str]] = [
+            {
+                "role": "system",
+                "content": f"{system_prompt}\n\n{JSON_REPLY_INSTRUCTION}",
+            },
+        ]
         for turn in history:
             messages.append({"role": "user", "content": turn["question"]})
             messages.append({"role": "assistant", "content": turn["answer"]})
@@ -27,5 +52,24 @@ class LlmClient:
         response = await self._client.chat.completions.create(
             model=self._model,
             messages=messages,
+            response_format={"type": "json_object"},
         )
-        return (response.choices[0].message.content or "").strip()
+        raw = (response.choices[0].message.content or "").strip()
+        return _parse_structured_reply(raw)
+
+
+def _parse_structured_reply(raw: str) -> StructuredReply:
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        logger.warning("LLM вернула не-JSON, используем сырой текст как message")
+        return StructuredReply(theses=[], message=raw or "(пустой ответ)")
+
+    theses_raw = data.get("theses", [])
+    if isinstance(theses_raw, list):
+        theses = [str(item).strip() for item in theses_raw if str(item).strip()]
+    else:
+        theses = [str(theses_raw).strip()] if str(theses_raw).strip() else []
+
+    message = str(data.get("message", "")).strip() or "(пустой ответ)"
+    return StructuredReply(theses=theses, message=message)

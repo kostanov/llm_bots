@@ -66,19 +66,22 @@ def create_dispatcher(settings: Settings) -> Dispatcher:
 
         await _send_typing(message)
         try:
-            answer = await llm.reply(settings.system_prompt, history, message.text)
+            reply = await llm.reply(settings.system_prompt, history, message.text)
         except Exception:
             logger.exception("LLM request failed")
             await message.answer("Не удалось получить ответ от LLM. Попробуй позже.")
             return
 
+        if reply.theses:
+            logger.info("Тезисы диалога (user_id=%s): %s", user_id, reply.theses)
+
         append_turn(
             user_id,
             message.text,
-            answer or "(пустой ответ)",
+            reply.message,
             settings.max_history_turns,
         )
-        await message.answer(answer or "(пустой ответ)")
+        await message.answer(reply.message)
 
     return dp
 
