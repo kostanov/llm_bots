@@ -1,0 +1,60 @@
+# llm-bots
+
+Два Telegram-бота для общения с LLM на базе [aiogram](https://docs.aiogram.dev/) и [OpenAI SDK](https://github.com/openai/openai-python).
+
+| Бот | Каталог | Память |
+|-----|---------|--------|
+| **Winnie-the-Pooh** | `winnie/` | нет — каждый запрос независим |
+| **Piglet** | `piglet/` | да — `dict[user_id → list[{"question","answer"}]]` в памяти процесса |
+
+Модули ботов устроены одинаково (`config`, `llm`, `bot`, `main`), лежат в отдельных каталогах и **не импортируют** код друг друга.
+
+## Настройка
+
+1. Скопируйте пример окружения и заполните значения:
+
+```bash
+cp .env.example .env
+```
+
+2. Обязательные переменные: `WINNIE_BOT_TOKEN`, `PIGLET_BOT_TOKEN`, `OPENAI_API_KEY`.
+
+3. Для [ProxyAPI](https://proxyapi.ru): укажите `OPENAI_BASE_URL`, например `https://api.proxyapi.ru/openai/v1`.
+
+4. Для локального эмулятора Telegram API (опционально):
+
+- `BOT_BASE_URL` — базовый URL API, например `http://127.0.0.1:8081`
+- `BOT_BASE_FILE_URL` — URL для файлов (если отличается от `BOT_BASE_URL`)
+
+## Запуск
+
+```bash
+just winnie   # бот без памяти
+just piglet   # бот с короткой памятью
+```
+
+Команды `/start`, `/help`; у Piglet ещё `/clear` — сброс истории для пользователя.
+
+## Разработка
+
+```bash
+just lint
+just fix
+just format
+```
+
+## Структура
+
+```
+winnie/
+  config.py   # .env
+  llm.py      # OpenAI chat
+  bot.py      # aiogram handlers
+  main.py
+piglet/
+  config.py
+  memory.py   # контекст по user_id
+  llm.py
+  bot.py
+  main.py
+```
