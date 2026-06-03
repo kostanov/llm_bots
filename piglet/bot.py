@@ -15,14 +15,23 @@ logger = logging.getLogger(__name__)
 
 def create_bot(settings: Settings) -> Bot:
     if settings.bot_base_url:
-        file_base = settings.bot_base_file_url or settings.bot_base_url
-        api = TelegramAPIServer(
-            base=f"{settings.bot_base_url.rstrip('/')}/bot{{token}}/{{method}}",
-            file=f"{file_base.rstrip('/')}/file/bot{{token}}/{{path}}",
-        )
+        api = TelegramAPIServer.from_base(settings.bot_base_url)
+        if settings.bot_base_file_url:
+            file_base = settings.bot_base_file_url.rstrip("/")
+            api = TelegramAPIServer(
+                base=api.base,
+                file=f"{file_base}/file/bot{{token}}/{{path}}",
+            )
         session = AiohttpSession(api=api)
         return Bot(token=settings.bot_token, session=session)
     return Bot(token=settings.bot_token)
+
+
+async def _send_typing(message: Message) -> None:
+    try:
+        await message.bot.send_chat_action(message.chat.id, "typing")
+    except Exception:
+        logger.debug("send_chat_action недоступен (часто у эмулятора)", exc_info=True)
 
 
 def create_dispatcher(settings: Settings) -> Dispatcher:
@@ -55,7 +64,7 @@ def create_dispatcher(settings: Settings) -> Dispatcher:
         user_id = message.from_user.id
         history = get_history(user_id)
 
-        await message.bot.send_chat_action(message.chat.id, "typing")
+        await _send_typing(message)
         try:
             answer = await llm.reply(settings.system_prompt, history, message.text)
         except Exception:
